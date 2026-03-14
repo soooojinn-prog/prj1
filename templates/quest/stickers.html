@@ -1,0 +1,291 @@
+{% extends "quest/base.html" %}
+
+{% block extra_css %}
+<style>
+    .page-header {
+        text-align: center;
+        margin-bottom: 3rem;
+    }
+    .page-header h1 {
+        font-size: 2.8rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #a78bfa, #f472b6);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.5rem;
+    }
+    .page-header p {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+    }
+
+    .tabs {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 2rem;
+        border-bottom: 1px solid var(--card-border);
+        padding-bottom: 1rem;
+    }
+    .tab-btn {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        font-size: 1rem;
+        font-weight: 600;
+        padding: 0.5rem 1.2rem;
+        border-radius: 30px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .tab-btn.active {
+        background: rgba(139, 92, 246, 0.2);
+        color: #a78bfa;
+    }
+
+    .sticker-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .sticker-item {
+        background: rgba(255,255,255,0.03);
+        border: 1px solid var(--card-border);
+        border-radius: 20px;
+        padding: 1.5rem 1rem;
+        text-align: center;
+        transition: all 0.3s ease;
+        position: relative;
+        cursor: pointer;
+        animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    @keyframes popIn {
+        from { transform: scale(0.5); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+    }
+
+    .sticker-item:hover {
+        transform: translateY(-5px) scale(1.03);
+        border-color: rgba(139, 92, 246, 0.5);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 15px rgba(139,92,246,0.15);
+    }
+
+    .sticker-item.locked {
+        opacity: 0.3;
+        filter: grayscale(100%);
+    }
+    .sticker-item.locked:hover {
+        transform: none;
+        box-shadow: none;
+        border-color: var(--card-border);
+    }
+
+    .sticker-emoji {
+        font-size: 3rem;
+        margin-bottom: 0.8rem;
+        display: block;
+        filter: drop-shadow(0 0 10px rgba(139,92,246,0.6));
+    }
+    .sticker-item.locked .sticker-emoji {
+        filter: none;
+    }
+
+    .sticker-name {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #e2e8f0;
+        margin-bottom: 4px;
+    }
+
+    .sticker-date {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    .sticker-type-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.6rem;
+    }
+    .badge-quest { background: var(--primary); }
+    .badge-success { background: var(--accent); }
+    .badge-fail { background: var(--fail-color); }
+
+    .empty-state {
+        text-align: center;
+        padding: 5rem 0;
+        color: var(--text-muted);
+    }
+    .empty-state i {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        display: block;
+        color: rgba(139,92,246,0.3);
+    }
+
+    .summary-bar {
+        display: flex;
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+    }
+    .sum-chip {
+        background: rgba(139, 92, 246, 0.1);
+        border: 1px solid rgba(139,92,246,0.3);
+        border-radius: 30px;
+        padding: 0.5rem 1.2rem;
+        color: #a78bfa;
+        font-weight: 600;
+        font-size: 0.95rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .clear-btn {
+        background: rgba(244, 63, 94, 0.1);
+        border: 1px solid rgba(244, 63, 94, 0.3);
+        border-radius: 30px;
+        padding: 0.5rem 1.2rem;
+        color: #f43f5e;
+        font-weight: 600;
+        font-size: 0.95rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        transition: background 0.2s;
+    }
+    .clear-btn:hover {
+        background: rgba(244, 63, 94, 0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-book-open"></i> 스티커북</h1>
+    <p>퀘스트를 완료하고 나만의 스티커를 수집하세요!</p>
+</div>
+
+<div class="summary-bar">
+    <div class="sum-chip"><i class="fa-solid fa-star"></i> <span id="count-quest">0개</span> 퀘스트 스티커</div>
+    <div class="sum-chip"><i class="fa-solid fa-trophy"></i> <span id="count-success">0개</span> 성공 스티커</div>
+    <div class="sum-chip"><i class="fa-solid fa-skull"></i> <span id="count-fail">0개</span> 도전 스티커</div>
+    <button class="clear-btn" onclick="clearStickers()"><i class="fa-solid fa-trash"></i> 초기화</button>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="filterTab('all', this)">전체</button>
+    <button class="tab-btn" onclick="filterTab('quest', this)">퀘스트</button>
+    <button class="tab-btn" onclick="filterTab('success', this)">성공</button>
+    <button class="tab-btn" onclick="filterTab('fail', this)">도전</button>
+</div>
+
+<div class="sticker-grid" id="stickerGrid">
+    <div class="empty-state" id="emptyState" style="grid-column: 1/-1;">
+        <i class="fa-solid fa-box-open"></i>
+        <p style="font-size: 1.2rem; font-weight: 600;">스티커가 없습니다</p>
+        <p style="margin-top: 0.5rem;">퀘스트를 완료하면 스티커가 여기에 모입니다!</p>
+        <a href="/quest/home" class="btn-gradient" style="margin-top: 1.5rem; display: inline-flex;">
+            <i class="fa-solid fa-map"></i> 퀘스트 하러 가기
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const STICKER_ICONS = {
+        'focus_explorer': '🔬',
+        'text_hunter': '🔤',
+        'campus_survivor': '🎒',
+        'city_explorer': '🌆',
+        'camera_star': '📸',
+        'perfect_study': '💻',
+        'quest_cleared': '🏆',
+        'try_again': '💪',
+        'default_success': '⭐',
+    };
+
+    let allStickers = [];
+    let currentFilter = 'all';
+
+    function formatDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+
+    function renderStickers(filter = 'all') {
+        const grid = document.getElementById('stickerGrid');
+        const empty = document.getElementById('emptyState');
+        const list = filter === 'all' ? allStickers : allStickers.filter(s => s.type === filter);
+
+        // clear previous items (keep emptyState)
+        Array.from(grid.children).forEach(child => {
+            if (child.id !== 'emptyState') child.remove();
+        });
+
+        if (list.length === 0) {
+            empty.style.display = 'block';
+            return;
+        }
+        empty.style.display = 'none';
+
+        list.forEach((sticker, i) => {
+            const icon = STICKER_ICONS[sticker.name] || '🏅';
+            const badgeClass = `badge-${sticker.type}`;
+
+            const el = document.createElement('div');
+            el.className = 'sticker-item';
+            el.style.animationDelay = `${i * 0.05}s`;
+            el.innerHTML = `
+                <div class="sticker-type-badge ${badgeClass}">
+                    <i class="fa-solid ${sticker.type === 'quest' ? 'fa-star' : (sticker.type === 'success' ? 'fa-trophy' : 'fa-skull')}"></i>
+                </div>
+                <span class="sticker-emoji">${icon}</span>
+                <div class="sticker-name">${sticker.label || sticker.name}</div>
+                <div class="sticker-date">${formatDate(sticker.date)}</div>
+            `;
+            grid.appendChild(el);
+        });
+    }
+
+    function filterTab(type, btn) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = type;
+        renderStickers(type);
+    }
+
+    function clearStickers() {
+        if (confirm('모든 스티커를 초기화하시겠습니까?')) {
+            localStorage.removeItem('vision_stickers');
+            allStickers = [];
+            renderStickers(currentFilter);
+            updateCounts();
+        }
+    }
+
+    function updateCounts() {
+        document.getElementById('count-quest').textContent   = `${allStickers.filter(s=>s.type==='quest').length}개`;
+        document.getElementById('count-success').textContent = `${allStickers.filter(s=>s.type==='success').length}개`;
+        document.getElementById('count-fail').textContent    = `${allStickers.filter(s=>s.type==='fail').length}개`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        allStickers = JSON.parse(localStorage.getItem('vision_stickers') || '[]');
+        updateCounts();
+        renderStickers('all');
+    });
+</script>
+{% endblock %}

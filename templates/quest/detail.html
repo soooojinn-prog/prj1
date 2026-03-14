@@ -1,0 +1,365 @@
+{% extends "quest/base.html" %}
+
+{% block extra_css %}
+<style>
+    .quest-layout {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+    @media (min-width: 900px) {
+        .quest-layout { grid-template-columns: 1fr 1.5fr; }
+    }
+
+    .quest-header {
+        text-align: left;
+        margin-bottom: 2rem;
+    }
+    .quest-icon-large {
+        font-size: 4rem;
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 1rem;
+    }
+    .quest-title-huge {
+        font-size: 2.5rem;
+        font-weight: 800;
+        margin-bottom: 0.5rem;
+    }
+    .quest-desc-large {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+        line-height: 1.6;
+    }
+
+    /* Upload Area */
+    .upload-area {
+        background: rgba(139, 92, 246, 0.05);
+        border: 2px dashed rgba(139, 92, 246, 0.4);
+        border-radius: 20px;
+        height: 300px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s ease;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+    }
+    .upload-area:hover, .upload-area.dragover {
+        background: rgba(139, 92, 246, 0.1);
+        border-color: var(--primary);
+    }
+    .upload-icon {
+        font-size: 3rem;
+        color: var(--primary);
+        margin-bottom: 1rem;
+        transition: transform 0.3s;
+    }
+    .upload-area:hover .upload-icon {
+        transform: translateY(-10px) scale(1.1);
+    }
+    .upload-text {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--text-main);
+    }
+    .file-input {
+        position: absolute;
+        top: 0; left: 0; width: 100%; height: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+    .preview-img {
+        position: absolute;
+        top: 0; left: 0; width: 100%; height: 100%;
+        object-fit: cover;
+        display: none;
+        z-index: 5;
+    }
+
+    #analyze-btn {
+        width: 100%;
+        padding: 1rem;
+        font-size: 1.2rem;
+        margin-top: 1.5rem;
+        display: none;
+    }
+
+    /* Modal Styling */
+    .result-card {
+        background: #1e293b;
+        border-radius: 24px;
+        width: 90%;
+        max-width: 500px;
+        padding: 2.5rem 2rem;
+        text-align: center;
+        border: 2px solid;
+        box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+    }
+
+    .result-card.success { border-color: var(--accent); }
+    .result-card.fail { border-color: var(--fail-color); }
+
+    .result-badge {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        margin: -5rem auto 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+        font-weight: bold;
+        color: white;
+        border: 4px solid #1e293b;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .success .result-badge { background: linear-gradient(135deg, #10b981, #059669); }
+    .fail .result-badge { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+
+    .result-title {
+        font-size: 2rem;
+        font-weight: 800;
+        margin-bottom: 0.5rem;
+    }
+    .success .result-title { color: var(--accent); }
+    .fail .result-title { color: var(--fail-color); }
+
+    .conditions-list {
+        background: rgba(0,0,0,0.2);
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin: 1.5rem 0;
+        text-align: left;
+    }
+    .cond-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+        font-size: 0.95rem;
+    }
+    .cond-item i { width: 20px; text-align: center; }
+    .cond-met { color: var(--accent); }
+    .cond-miss { color: var(--text-muted); text-decoration: line-through; }
+
+    .sticker-reward {
+        background: rgba(139, 92, 246, 0.1);
+        border: 1px dashed var(--primary);
+        padding: 1rem;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 15px;
+        margin-top: 1rem;
+        color: #c4b5fd;
+        font-weight: 600;
+    }
+
+    .sticker-icon {
+        font-size: 2.5rem;
+        color: var(--primary);
+        filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.5));
+    }
+    
+    .spinner {
+        display: none;
+        width: 24px; height: 24px;
+        border: 3px solid rgba(255,255,255,0.3);
+        border-radius: 50%;
+        border-top-color: white;
+        animation: spin 1s linear infinite;
+        margin: 0 auto;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="quest-layout">
+    <div class="quest-info glass-card">
+        <div class="quest-header">
+            <div class="quest-icon-large"><i class="fa-solid {{ quest.icon }}"></i></div>
+            <div style="color: var(--primary); font-weight: 700; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px;">Mission #{{ quest.id }}</div>
+            <h1 class="quest-title-huge">{{ quest.title }}</h1>
+            <p class="quest-desc-large">{{ quest.description }}</p>
+        </div>
+
+        <div style="margin-top: 2rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1.5rem;">
+            <h3 style="margin-bottom: 1rem; color: #cbd5e1;"><i class="fa-solid fa-gift"></i> 보상 스티커</h3>
+            <div class="sticker-reward" style="justify-content: flex-start; background: none; border: none; padding: 0;">
+                <div class="sticker-icon" style="background: rgba(255,255,255,0.05); width: 60px; height: 60px; border-radius: 50%; display: flex; align-items:center; justify-content:center; font-size: 1.5rem;">
+                    <i class="fa-solid fa-star"></i>
+                </div>
+                <div>
+                    <div style="color: var(--text-main);">"{{ quest.title }}" 전용 희귀 스티커</div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted);">성공 시 즉시 지급</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="glass-card" style="display: flex; flex-direction: column;">
+        <h3 style="margin-bottom: 1.5rem;"><i class="fa-solid fa-camera"></i> 증거 사진 업로드</h3>
+        
+        <form id="questForm" style="flex: 1; display: flex; flex-direction: column;">
+            <div class="upload-area" id="dropArea">
+                <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                <div class="upload-text">사진 선택 또는 드래그</div>
+                <input type="file" id="fileInput" name="file" class="file-input" accept="image/*" required>
+                <img id="preview" class="preview-img" src="" alt="Preview">
+            </div>
+            
+            <button type="submit" class="btn-gradient" id="analyze-btn">
+                <span><i class="fa-solid fa-magnifying-glass"></i> AI 판정 시작하기</span>
+                <div class="spinner" id="spinner"></div>
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Result Modal -->
+<div class="modal-overlay" id="resultModal">
+    <div class="result-card" id="cardContent">
+        <div class="result-badge" id="resBadge"><i class="fa-solid fa-check"></i></div>
+        <h2 class="result-title" id="resTitle">MISSION CLEAR</h2>
+        <p style="color: var(--text-muted); font-size: 1.1rem;" id="resSub">완벽한 단서를 확보했습니다!</p>
+        
+        <div class="conditions-list" id="resCond">
+            <!-- Injected by JS -->
+        </div>
+
+        <div id="stickerSection" style="display: none;">
+            <div style="font-weight: bold; color: #cbd5e1; text-align: left; margin-bottom: 0.5rem;">획득한 스티커:</div>
+            <div id="stickerList"></div>
+        </div>
+
+        <div style="margin-top: 2rem; display: flex; gap: 1rem;">
+            <button class="btn-gradient" style="flex: 1; background: rgba(255,255,255,0.1); box-shadow: none;" onclick="location.reload()">다시 하기</button>
+            <a href="/quest/stickers_book" class="btn-gradient" style="flex: 1;">결과 저장</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const preview = document.getElementById('preview');
+    const dropArea = document.getElementById('dropArea');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const form = document.getElementById('questForm');
+
+    fileInput.addEventListener('change', function() {
+        if(this.files && this.files[0]) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                analyzeBtn.style.display = 'flex';
+                dropArea.style.borderStyle = 'solid';
+            }
+            reader.readAsDataURL(this.files[0]);
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if(!fileInput.files.length) return;
+
+        const btnSpan = analyzeBtn.querySelector('span');
+        const spinner = document.getElementById('spinner');
+
+        btnSpan.style.display = 'none';
+        spinner.style.display = 'block';
+        analyzeBtn.style.pointerEvents = 'none';
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        try {
+            const res = await fetch(`/api/quest/{{ quest.id }}/submit`, {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            showResult(data);
+        } catch(err) {
+            alert("Analysis Failed: " + err);
+        } finally {
+            btnSpan.style.display = 'inline-flex';
+            spinner.style.display = 'none';
+            analyzeBtn.style.pointerEvents = 'auto';
+        }
+    });
+
+    function showResult(data) {
+        const modal = document.getElementById('resultModal');
+        const card = document.getElementById('cardContent');
+        const title = document.getElementById('resTitle');
+        const sub = document.getElementById('resSub');
+        const badge = document.getElementById('resBadge');
+        const condList = document.getElementById('resCond');
+        const stickerSec = document.getElementById('stickerSection');
+        const stickerList = document.getElementById('stickerList');
+
+        card.className = `result-card ${data.status}`;
+        
+        if(data.status === 'success') {
+            title.textContent = data.grade === 'perfect' ? 'PERFECT CLEAR' : 'MISSION CLEAR';
+            sub.textContent = '모든 퀘스트 조건을 완벽하게 충족했습니다!';
+            badge.innerHTML = '<i class="fa-solid fa-crown"></i>';
+        } else {
+            title.textContent = data.grade === 'close' ? 'CLOSE ONE' : 'MISSION FAILED';
+            sub.textContent = data.grade === 'close' ? '아쉽네요! 단서가 약간 부족합니다.' : '퀘스트 조건을 찾을 수 없었습니다.';
+            badge.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        }
+
+        // Fill conditions
+        let condHtml = '';
+        data.matched.forEach(c => {
+            condHtml += `<div class="cond-item cond-met"><i class="fa-solid fa-circle-check"></i> <span>${c}</span></div>`;
+        });
+        data.missing.forEach(c => {
+            condHtml += `<div class="cond-item cond-miss"><i class="fa-solid fa-circle-xmark"></i> <span>${c}</span></div>`;
+        });
+        condList.innerHTML = condHtml;
+
+        // Save and Show Stickers
+        if(data.stickers && data.stickers.length > 0) {
+            stickerSec.style.display = 'block';
+            let stList = JSON.parse(localStorage.getItem('vision_stickers') || '[]');
+            
+            let sHtml = '';
+            data.stickers.forEach(st => {
+                let icon = st.type === 'quest' ? 'fa-star' : (st.type === 'success' ? 'fa-trophy' : 'fa-skull');
+                sHtml += `
+                    <div class="sticker-reward">
+                        <i class="fa-solid ${icon} sticker-icon"></i>
+                        <div style="text-align: left;">
+                            <div style="font-size: 1.1rem; color: #fff;">${st.label}</div>
+                            <div style="font-size: 0.85rem;">${st.desc || st.name}</div>
+                        </div>
+                    </div>
+                `;
+                
+                // Save to storage
+                st.date = new Date().toISOString();
+                stList.push(st);
+            });
+            stickerList.innerHTML = sHtml;
+            localStorage.setItem('vision_stickers', JSON.stringify(stList));
+        } else {
+            stickerSec.style.display = 'none';
+        }
+
+        modal.classList.add('active');
+    }
+</script>
+{% endblock %}

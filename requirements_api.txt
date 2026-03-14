@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+Pillow
+easyocr
+facenet-pytorch
+ultralytics
+torchvision
+torch

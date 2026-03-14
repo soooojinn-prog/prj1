@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Learning API Tester</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; max-width: 900px; margin: auto; background-color: #f4f4f9; color: #333; }
+        h1 { text-align: center; color: #444; }
+        .container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h3 { margin-top: 0; color: #0056b3; }
+        input[type="file"] { margin: 10px 0; }
+        button { background-color: #0056b3; color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        button:hover { background-color: #004494; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        .result { margin-top: 15px; background: #2d2d2d; color: #00ff00; padding: 15px; border-radius: 4px; overflow-x: auto; font-family: 'Courier New', Courier, monospace; white-space: pre-wrap; display: none; }
+        .flex-row { display: flex; gap: 15px; flex-wrap: wrap; }
+        .flex-col { display: flex; flex-direction: column; gap: 5px; }
+    </style>
+</head>
+<body>
+
+    <h1>Deep Learning API Tester</h1>
+
+    <div class="container">
+        <h3>1. System Info (Check CUDA)</h3>
+        <button onclick="checkCuda(this)">Get System Info</button>
+        <div id="res_cuda" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h3>2. Object Detection</h3>
+        <input type="file" id="img_detect" accept="image/*">
+        <br>
+        <button onclick="testEndpoint('detect', 'img_detect', 'res_detect', this)">Detect Objects</button>
+        <div id="res_detect" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h3>3. Face Recognition</h3>
+        <div class="flex-row">
+            <div class="flex-col">
+                <label>Person 1 Image:</label>
+                <input type="file" id="img_face1" accept="image/*">
+            </div>
+            <div class="flex-col">
+                <label>Person 2 Image:</label>
+                <input type="file" id="img_face2" accept="image/*">
+            </div>
+        </div>
+        <div style="margin-top: 10px;">
+            <label>Threshold:</label>
+            <input type="number" id="threshold" value="0.7" step="0.1" max="1" min="0" style="width: 60px;">
+        </div>
+        <br>
+        <button onclick="testFaceRecognition(this)">Compare Faces</button>
+        <div id="res_face" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h3>4. OCR (Optical Character Recognition)</h3>
+        <input type="file" id="img_ocr" accept="image/*">
+        <br>
+        <button onclick="testEndpoint('ocr', 'img_ocr', 'res_ocr', this)">Extract Text</button>
+        <div id="res_ocr" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h3>5. Pose Estimation</h3>
+        <input type="file" id="img_pose" accept="image/*">
+        <br>
+        <button onclick="testEndpoint('estimate_pose', 'img_pose', 'res_pose', this)">Estimate Pose</button>
+        <div id="res_pose" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h3>6. Image Classification</h3>
+        <input type="file" id="img_class" accept="image/*">
+        <br>
+        <button onclick="testEndpoint('classify', 'img_class', 'res_class', this)">Classify Image</button>
+        <div id="res_class" class="result"></div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://127.0.0.1:8000/api';
+
+        function showResult(elementId, data) {
+            const el = document.getElementById(elementId);
+            el.style.display = 'block';
+            el.textContent = JSON.stringify(data, null, 2);
+        }
+
+        async function checkCuda(btn) {
+            btn.textContent = 'Loading...';
+            btn.disabled = true;
+            try {
+                const res = await fetch(`${BASE_URL}/check_cuda`);
+                const data = await res.json();
+                showResult('res_cuda', data);
+            } catch (err) {
+                showResult('res_cuda', { error: err.message });
+            }
+            btn.textContent = 'Get System Info';
+            btn.disabled = false;
+        }
+
+        async function testEndpoint(endpoint, inputId, resultId, btn) {
+            const fileInput = document.getElementById(inputId);
+            if (!fileInput.files.length) {
+                alert('Please select an image first!');
+                return;
+            }
+
+            btn.textContent = 'Processing...';
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const res = await fetch(`${BASE_URL}/${endpoint}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                showResult(resultId, data);
+            } catch (err) {
+                showResult(resultId, { error: err.message });
+            }
+
+            btn.textContent = btn.innerText.replace('Processing...', '').trim() || 'Run Analysis'; // Restore roughly original text
+            if(endpoint === 'detect') btn.textContent = 'Detect Objects';
+            if(endpoint === 'ocr') btn.textContent = 'Extract Text';
+            if(endpoint === 'estimate_pose') btn.textContent = 'Estimate Pose';
+            if(endpoint === 'classify') btn.textContent = 'Classify Image';
+            
+            btn.disabled = false;
+        }
+
+        async function testFaceRecognition(btn) {
+            const file1 = document.getElementById('img_face1');
+            const file2 = document.getElementById('img_face2');
+            const threshold = document.getElementById('threshold').value;
+
+            if (!file1.files.length || !file2.files.length) {
+                alert('Please select BOTH images to compare!');
+                return;
+            }
+
+            btn.textContent = 'Comparing...';
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file1', file1.files[0]);
+            formData.append('file2', file2.files[0]);
+            formData.append('threshold', threshold);
+
+            try {
+                const res = await fetch(`${BASE_URL}/recognize_face`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                showResult('res_face', data);
+            } catch (err) {
+                showResult('res_face', { error: err.message });
+            }
+
+            btn.textContent = 'Compare Faces';
+            btn.disabled = false;
+        }
+    </script>
+</body>
+</html>

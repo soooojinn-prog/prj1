@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Object Detection | Vision Platform</title>
+    <!-- Google Fonts for modern typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --secondary: #ec4899;
+            --bg-dark: #0f172a;
+            --surface: rgba(30, 41, 59, 0.7);
+            --surface-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated Background Gradients */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at center, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(236, 72, 153, 0.15) 0%, transparent 40%);
+            z-index: -1;
+            animation: gradientMove 20s ease-in-out infinite alternate;
+        }
+
+        @keyframes gradientMove {
+            0% { transform: rotate(0deg) scale(1); }
+            100% { transform: rotate(10deg) scale(1.1); }
+        }
+
+        header {
+            width: 100%;
+            padding: 2rem 0;
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a8b1ff, #f9a8d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 1000px;
+            padding: 0 1.5rem;
+            margin-bottom: 4rem;
+        }
+
+        /* Glassmorphism Container */
+        .glass-panel {
+            background: var(--surface);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--surface-border);
+            border-radius: 20px;
+            padding: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .file-drop-area {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            width: 100%;
+            max-width: 600px;
+            height: 200px;
+            border: 2px dashed var(--primary);
+            border-radius: 16px;
+            background-color: rgba(99, 102, 241, 0.05);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+
+        .file-drop-area:hover, .file-drop-area.dragover {
+            background-color: rgba(99, 102, 241, 0.1);
+            border-color: #818cf8;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.2);
+        }
+
+        .file-drop-icon {
+            font-size: 3rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+            transition: transform 0.3s ease;
+        }
+
+        .file-drop-area:hover .file-drop-icon {
+            transform: scale(1.1) translateY(-5px);
+        }
+
+        .file-msg {
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .file-msg-sub {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+
+        .file-input {
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 100%;
+            cursor: pointer;
+            opacity: 0;
+        }
+
+        #file-name-display {
+            color: var(--success);
+            font-weight: 600;
+            margin-top: 5px;
+            font-size: 1rem;
+        }
+
+        .btn-submit {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            padding: 1rem 3rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-submit::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: all 0.5s ease;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(236, 72, 153, 0.5);
+        }
+
+        .btn-submit:hover::after {
+            left: 100%;
+        }
+
+        /* Loading Spinner inside button */
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Results Section */
+        .results-section {
+            margin-top: 3rem;
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes slideUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 900px) {
+            .results-grid {
+                grid-template-columns: 3fr 2fr;
+            }
+        }
+
+        .image-view {
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--surface-border);
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .image-view img {
+            width: 100%;
+            height: auto;
+            display: block;
+            object-fit: contain;
+        }
+
+        .image-view::before {
+            content: 'SCANNING...';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 0.7rem;
+            color: var(--success);
+            letter-spacing: 2px;
+            font-weight: bold;
+            background: rgba(0,0,0,0.6);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .data-panel {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--surface-border);
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        /* Custom Scrollbar */
+        .data-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        .data-panel::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 3px;
+        }
+        .data-panel::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 3px;
+        }
+
+        .data-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--surface-border);
+        }
+
+        .data-header h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .badge {
+            background: rgba(99, 102, 241, 0.2);
+            color: #a5b4fc;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+        }
+
+        .detection-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            border: 1px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .detection-item:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.1);
+            transform: translateX(5px);
+        }
+
+        .class-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .class-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--primary), #818cf8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            color: white;
+            font-weight: bold;
+        }
+
+        .class-name {
+            font-weight: 600;
+            font-size: 1.05rem;
+            text-transform: capitalize;
+            color: #e2e8f0;
+        }
+
+        .confidence-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            min-width: 80px;
+        }
+
+        .confidence-text {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .conf-high { color: var(--success); }
+        .conf-med { color: var(--warning); }
+        .conf-low { color: var(--secondary); }
+
+        .progress-bar-bg {
+            width: 70px;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Vision.AI</h1>
+        <p class="subtitle">High-Performance SSDlite MobileNetV3 Object Detection</p>
+    </header>
+
+    <div class="main-container">
+        <div class="glass-panel">
+            
+            <form id="uploadForm" class="upload-section" action="/ui/detect" method="post" enctype="multipart/form-data">
+                
+                <div class="file-drop-area" id="dropArea">
+                    <i class="fa-solid fa-cloud-arrow-up file-drop-icon"></i>
+                    <span class="file-msg">Choose an image or drag it here</span>
+                    <span class="file-msg-sub">JPEG, PNG, WEBP up to 10MB</span>
+                    <input class="file-input" type="file" name="file" id="file" accept="image/*" required>
+                    <div id="file-name-display"></div>
+                </div>
+
+                <button type="submit" class="btn-submit" id="submitBtn">
+                    <i class="fa-solid fa-microchip"></i>
+                    <span>Analyze Image</span>
+                    <div class="spinner" id="spinner"></div>
+                </button>
+            </form>
+
+            {% if result_image_b64 %}
+            <div class="results-section">
+                <div class="results-grid">
+                    
+                    <!-- Left: Image View -->
+                    <div class="image-view">
+                        <img src="data:image/jpeg;base64,{{ result_image_b64 }}" alt="Detection Result" id="resultImage">
+                    </div>
+
+                    <!-- Right: Data Panel -->
+                    <div class="data-panel">
+                        <div class="data-header">
+                            <h3><i class="fa-solid fa-list-check"></i> Detections</h3>
+                            <span class="badge">{{ detections|length }} Objects</span>
+                        </div>
+                        
+                        <div class="detections-list">
+                            {% if detections|length == 0 %}
+                                <div style="text-align:center; color: #94a3b8; padding: 2rem 0;">
+                                    <i class="fa-regular fa-folder-open" style="font-size: 2rem; margin-bottom: 1rem;"></i>
+                                    <p>No objects detected above threshold.</p>
+                                </div>
+                            {% else %}
+                                {% for item in detections %}
+                                
+                                {% set conf_percent = (item.confidence * 100)|round(1) %}
+                                {% set conf_class = 'conf-high' if conf_percent >= 80 else ('conf-med' if conf_percent >= 60 else 'conf-low') %}
+                                {% set bar_color = '#10b981' if conf_percent >= 80 else ('#f59e0b' if conf_percent >= 60 else '#ec4899') %}
+                                
+                                <div class="detection-item">
+                                    <div class="class-info">
+                                        <div class="class-icon">
+                                            {{ item.class_name[0]|upper }}
+                                        </div>
+                                        <span class="class-name">{{ item.class_name }}</span>
+                                    </div>
+                                    <div class="confidence-wrapper">
+                                        <span class="confidence-text {{ conf_class }}">{{ conf_percent }}%</span>
+                                        <div class="progress-bar-bg">
+                                            <div class="progress-bar-fill" style="width: {{ conf_percent }}%; background-color: {{ bar_color }};"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            {% endif %}
+            
+        </div>
+    </div>
+
+    <script>
+        // File drag and drop logic & interactive feedback
+        const dropArea = document.getElementById('dropArea');
+        const fileInput = document.getElementById('file');
+        const fileNameDisplay = document.getElementById('file-name-display');
+        const uploadForm = document.getElementById('uploadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const spinner = document.getElementById('spinner');
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.add('dragover'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.remove('dragover'), false);
+        });
+
+        dropArea.addEventListener('drop', (e) => {
+            let dt = e.dataTransfer;
+            let files = dt.files;
+            
+            if (files.length) {
+                fileInput.files = files;
+                updateFileName(files[0]);
+            }
+        }, false);
+
+        fileInput.addEventListener('change', function(e) {
+            if (this.files && this.files.length > 0) {
+                updateFileName(this.files[0]);
+            }
+        });
+
+        function updateFileName(file) {
+            fileNameDisplay.innerHTML = `<i class="fa-regular fa-image" style="margin-right:5px;"></i> ${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
+        }
+
+        // Form Submission animation
+        uploadForm.addEventListener('submit', () => {
+            if(fileInput.files.length > 0) {
+                const icon = submitBtn.querySelector('i');
+                const text = submitBtn.querySelector('span');
+                icon.style.display = 'none';
+                text.textContent = 'Processing...';
+                spinner.style.display = 'block';
+                submitBtn.style.opacity = '0.8';
+                submitBtn.style.cursor = 'wait';
+            }
+        });
+
+        // Entrance animation staggered for list items
+        document.addEventListener('DOMContentLoaded', () => {
+            const items = document.querySelectorAll('.detection-item');
+            items.forEach((item, index) => {
+                item.style.opacity = '0';
+                item.style.animation = `slideUp 0.4s ease forwards ${0.3 + (index * 0.1)}s`;
+            });
+        });
+    </script>
+</body>
+</html>
